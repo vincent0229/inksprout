@@ -591,7 +591,7 @@ end
 function Plugin:addToMainMenu(items)
     items.inksprout = {
         text = self.cfg.app_title or _("InkSprout 墨芽启蒙"),
-        sorting_hint = "more_tools",
+        sorting_hint = "tools",
         callback = function()
             self:showHome()
         end,
