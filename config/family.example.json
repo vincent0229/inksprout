@@ -13,6 +13,57 @@
     "safety": 1,
     "science": 1
   },
+  "weekly_schedule": {
+    "mon": {
+      "label": "周一 · 语数安全日",
+      "companion": "dad",
+      "review_first": true,
+      "new_limit": { "cn": 3, "math": 4, "safety": 1 },
+      "explore_hint": "迷宫探险"
+    },
+    "tue": {
+      "label": "周二 · 英语科普日",
+      "companion": "dad",
+      "review_first": true,
+      "new_limit": { "en": 3, "science": 2 },
+      "explore_hint": "数独启蒙"
+    },
+    "wed": {
+      "label": "周三 · 语文数感日",
+      "companion": "mom",
+      "review_first": true,
+      "new_limit": { "cn": 3, "math": 4 },
+      "explore_hint": "国学读本"
+    },
+    "thu": {
+      "label": "周四 · 英语安全科普日",
+      "companion": "grandma",
+      "review_first": true,
+      "new_limit": { "en": 3, "safety": 1, "science": 1 },
+      "explore_hint": "记忆翻牌"
+    },
+    "fri": {
+      "label": "周五 · 语文思维日",
+      "companion": "grandpa",
+      "review_first": true,
+      "new_limit": { "cn": 3, "math": 4, "safety": 1 },
+      "explore_hint": "逻辑与观察"
+    },
+    "sat": {
+      "label": "周六 · 周末复习大闯关",
+      "companion": "dad",
+      "review_first": true,
+      "new_limit": {},
+      "explore_hint": "全部趣味乐园"
+    },
+    "sun": {
+      "label": "周日 · 亲子阅读与复盘",
+      "companion": "mom",
+      "review_first": true,
+      "new_limit": {},
+      "explore_hint": "国学读本与看图说话"
+    }
+  },
   "companions": [
     {
       "id": "dad",

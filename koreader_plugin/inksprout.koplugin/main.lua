@@ -51,6 +51,16 @@ local function appendLine(path, line)
     return true
 end
 
+local WEEKDAY_KEYS = { "sun", "mon", "tue", "wed", "thu", "fri", "sat" }
+
+local function weekdayKey(dateStr)
+    local y, m, d = dateStr:match("(%d+)-(%d+)-(%d+)")
+    if not y then return WEEKDAY_KEYS[tonumber(os.date("%w")) + 1] or "mon" end
+    local t = os.time({ year = tonumber(y), month = tonumber(m), day = tonumber(d), hour = 12 })
+    local w = tonumber(os.date("%w", t)) or 1
+    return WEEKDAY_KEYS[w + 1] or "mon"
+end
+
 local function addDays(dateStr, days)
     local y, m, d = dateStr:match("(%d+)-(%d+)-(%d+)")
     if not y then return os.date("%Y-%m-%d", os.time() + days * 86400) end
@@ -217,10 +227,36 @@ function Plugin:init()
 
     self.srs = self:loadSRS()
     self.companion_idx = 1
+    self:applyTodayCompanion()
     self.session_start = nil
     self.today_done = 0
 
     self.ui.menu:registerToMainMenu(self)
+end
+
+function Plugin:todayPlan()
+    local sched = self.cfg.weekly_schedule
+    if type(sched) == "table" then
+        local wk = weekdayKey(self:todayStr())
+        if sched[wk] then return sched[wk], wk end
+    end
+    return {
+        label = "每日综合任务",
+        review_first = true,
+        new_limit = self.cfg.daily_new_limit or { cn = 3, en = 3, math = 4, safety = 1, science = 1 },
+        explore_hint = "自由探索",
+    }, "daily"
+end
+
+function Plugin:applyTodayCompanion()
+    local plan = self:todayPlan()
+    if not plan or not plan.companion then return end
+    for idx, c in ipairs(self.cfg.companions or {}) do
+        if c.id == plan.companion then
+            self.companion_idx = idx
+            return
+        end
+    end
 end
 
 function Plugin:safeDofile(p)
@@ -371,7 +407,10 @@ end
 function Plugin:buildQueue(mode)
     local today = self:todayStr()
     local due_list, new_list = {}, {}
-    local lim = self.cfg.daily_new_limit or { cn = 3, en = 3, math = 4, safety = 1, science = 1 }
+    local plan = self:todayPlan()
+    local lim = (mode == "daily" and plan and type(plan.new_limit) == "table")
+        and plan.new_limit
+        or (self.cfg.daily_new_limit or { cn = 3, en = 3, math = 4, safety = 1, science = 1 })
     local added = { cn = 0, en = 0, math = 0, safety = 0, science = 0 }
 
     for _, c in ipairs(self.deck) do
@@ -382,7 +421,7 @@ function Plugin:buildQueue(mode)
                     table.insert(due_list, c)
                 end
             else
-                local max_n = (mode == "daily") and (lim[c.subject] or 3) or 6
+                local max_n = (mode == "daily") and (lim[c.subject] or 0) or 6
                 if (added[c.subject] or 0) < max_n then
                     table.insert(new_list, c)
                     added[c.subject] = (added[c.subject] or 0) + 1
@@ -449,14 +488,16 @@ end
 function Plugin:showHome()
     local st = self:computeOfflineStats()
     local comp = self:currentCompanion()
+    local plan = self:todayPlan()
     local title = (self.cfg.app_title or "InkSprout 墨芽启蒙")
+        .. "\n" .. (plan.label or "每日任务") .. " ｜ 推荐：" .. (plan.explore_hint or "自由探索")
         .. "\n待复习 " .. st.due .. " 张 ｜ 徽章 " .. st.mastered .. " 枚 ｜ 陪伴：" .. comp.label
 
     local dialog
     local buttons = {
         {
             {
-                text = "★ 开始今日任务（记忆曲线调度）",
+                text = "★ 开始今日课表任务（记忆曲线）",
                 callback = function()
                     UIManager:close(dialog)
                     self:startSession("daily")

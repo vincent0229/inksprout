@@ -140,6 +140,32 @@ def build_html(report, family, is_sample=False):
     if not weak_rows:
         weak_rows.append('<tr><td colspan="5" class="muted">目前没有高频错题，继续保持！</td></tr>')
 
+    # Weekly schedule preview table
+    sched = family.get("weekly_schedule", {})
+    day_order = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+    subj_short = {"cn": "语文", "en": "英语", "math": "数学", "safety": "安全", "science": "科普"}
+    sched_rows = []
+    for dk in day_order:
+        if dk not in sched:
+            continue
+        item = sched[dk]
+        comp_lbl = comp_map.get(item.get("companion", ""), {}).get("label", item.get("companion", "-"))
+        nlim = item.get("new_limit") or {}
+        if nlim:
+            quota = " + ".join(f"{subj_short.get(k, k)} {v}" for k, v in nlim.items() if v)
+        else:
+            quota = "纯复习巩固（无新卡）"
+        sched_rows.append(
+            f"""
+            <tr>
+              <td><strong>{html.escape(item.get('label', dk))}</strong></td>
+              <td>{html.escape(comp_lbl)}</td>
+              <td>{html.escape(quota)}</td>
+              <td>{html.escape(item.get('explore_hint', '-'))}</td>
+            </tr>
+            """
+        )
+
     recs_html = "".join(f"<li>{html.escape(r)}</li>" for r in report["recommendations"])
     sample_badge = '<span class="badge-warn">演示数据预览（连接 Kindle 运行 ./scripts/sync_kindle.sh 后将切换为真实进度）</span>' if is_sample else '<span class="badge-ok">已同步 Kindle 真实学习记录</span>'
 
@@ -272,6 +298,14 @@ def build_html(report, family, is_sample=False):
       <h2>下阶段内容更新建议 <span class="muted">自动诊断</span></h2>
       <ul class="recs">{recs_html}</ul>
     </div>
+  </div>
+
+  <div class="panel" style="margin-bottom:22px;">
+    <h2>每周轮换学习课表 <span class="muted">可在 config/family.local.json 自由调整</span></h2>
+    <table>
+      <thead><tr><th>星期与主题</th><th>默认陪伴角色</th><th>新卡配额（含到期复习）</th><th>推荐趣味乐园</th></tr></thead>
+      <tbody>{''.join(sched_rows)}</tbody>
+    </table>
   </div>
 
   <div class="panel">
