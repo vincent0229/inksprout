@@ -67,35 +67,10 @@ fi
 python3 "$ROOT/scripts/build_dashboard.py"
 python3 "$ROOT/scripts/build_cards.py"
 
-echo "=== [InkSprout] 4/4 同步插件、卡片、融合扩展包与校准状态至 Kindle ==="
-mkdir -p "$KINDLE_PLUGIN/sync" "$KINDLE_PLUGIN/packs"
-
-# If standalone sprout.koplugin exists on Kindle, migrate it into inksprout.koplugin/packs/sprout/ to keep a single menu
-OLD_SPROUT="$KINDLE_VOL/koreader/plugins/sprout.koplugin"
-PACK_SPROUT="$KINDLE_PLUGIN/packs/sprout"
-if [ -d "$OLD_SPROUT" ] && [ ! -f "$PACK_SPROUT/data.lua" ]; then
-    echo "[InkSprout] 迁移独立 sprout.koplugin 至统一扩展包目录 packs/sprout/（消除双菜单）..."
-    rm -rf "$PACK_SPROUT"
-    mv "$OLD_SPROUT" "$PACK_SPROUT"
-elif [ -d "$OLD_SPROUT" ]; then
-    echo "[InkSprout] 清理多余的独立 sprout.koplugin，保留唯一菜单入口..."
-    rm -rf "$OLD_SPROUT"
-fi
-
-# If local zip exists and packs/sprout is still absent, unpack it into packs/sprout
-SPROUT_ZIP="$(ls "$ROOT"/乖乖小乐园-*.zip 2>/dev/null | head -n 1 || true)"
-if [ -n "$SPROUT_ZIP" ] && [ ! -f "$PACK_SPROUT/data.lua" ]; then
-    echo "[InkSprout] 检测到本地扩展包 $(basename "$SPROUT_ZIP")，正在部署至 packs/sprout/..."
-    TMP_PACK="$(mktemp -d)"
-    unzip -qo "$SPROUT_ZIP" "koreader/plugins/sprout.koplugin/*" -d "$TMP_PACK"
-    mkdir -p "$PACK_SPROUT"
-    rsync -a "$TMP_PACK/koreader/plugins/sprout.koplugin/" "$PACK_SPROUT/"
-    rm -rf "$TMP_PACK"
-fi
-
+echo "=== [InkSprout] 4/4 同步插件、卡片与校准状态至 Kindle ==="
+mkdir -p "$KINDLE_PLUGIN/sync"
 rsync -av --delete \
     --exclude 'sync/' \
-    --exclude 'packs/' \
     --exclude '._*' \
     "$LOCAL_PLUGIN/" "$KINDLE_PLUGIN/"
 
