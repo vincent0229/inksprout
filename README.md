@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./assets/logo.svg" width="110" alt="InkSprout Logo" />
+</p>
+
 # InkSprout（墨芽亲子启蒙）
 
 > **Offline-First E-Ink Early Learning System for Kindle / KOReader**  
