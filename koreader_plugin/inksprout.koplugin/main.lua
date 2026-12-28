@@ -456,7 +456,7 @@ function Plugin:showHome()
     local buttons = {
         {
             {
-                text = "🚀 开始今日任务（记忆曲线调度）",
+                text = "★ 开始今日任务（记忆曲线调度）",
                 callback = function()
                     UIManager:close(dialog)
                     self:startSession("daily")
@@ -465,21 +465,21 @@ function Plugin:showHome()
         },
         {
             {
-                text = "📖 语文识字",
+                text = "★ 语文识字",
                 callback = function()
                     UIManager:close(dialog)
                     self:startSession("cn")
                 end,
             },
             {
-                text = "📦 英语包裹",
+                text = "★ 英语包裹",
                 callback = function()
                     UIManager:close(dialog)
                     self:startSession("en")
                 end,
             },
             {
-                text = "🔧 数学工程",
+                text = "★ 数学工程",
                 callback = function()
                     UIManager:close(dialog)
                     self:startSession("math")
@@ -488,14 +488,14 @@ function Plugin:showHome()
         },
         {
             {
-                text = "🛡️ 安全小课堂",
+                text = "◆ 安全小课堂",
                 callback = function()
                     UIManager:close(dialog)
                     self:startSession("safety")
                 end,
             },
             {
-                text = "🔬 趣味科普卡",
+                text = "◆ 趣味科普卡",
                 callback = function()
                     UIManager:close(dialog)
                     self:startSession("science")
@@ -507,21 +507,21 @@ function Plugin:showHome()
     if self.has_explore_pack then
         table.insert(buttons, {
             {
-                text = "📚 国学读本",
+                text = "◎ 国学读本",
                 callback = function()
                     UIManager:close(dialog)
                     self:openExplorePack("library")
                 end,
             },
             {
-                text = "🧩 迷宫探险",
+                text = "◎ 迷宫探险",
                 callback = function()
                     UIManager:close(dialog)
                     self:openExplorePack("maze")
                 end,
             },
             {
-                text = "🔢 数独启蒙",
+                text = "◎ 数独启蒙",
                 callback = function()
                     UIManager:close(dialog)
                     self:openExplorePack("sudoku")
@@ -530,21 +530,21 @@ function Plugin:showHome()
         })
         table.insert(buttons, {
             {
-                text = "🃏 记忆翻牌",
+                text = "◎ 记忆翻牌",
                 callback = function()
                     UIManager:close(dialog)
                     self:openExplorePack("levels")
                 end,
             },
             {
-                text = "🔍 逻辑与火眼金睛",
+                text = "◎ 逻辑与观察",
                 callback = function()
                     UIManager:close(dialog)
                     self:openExplorePack("logic")
                 end,
             },
             {
-                text = "🌟 全部趣味乐园",
+                text = "★ 全部趣味乐园",
                 callback = function()
                     UIManager:close(dialog)
                     self:openExplorePack("home")
@@ -555,7 +555,7 @@ function Plugin:showHome()
 
     table.insert(buttons, {
         {
-            text = "👨‍👩‍👧‍👦 切换陪伴角色（" .. comp.label .. "）",
+            text = "● 切换陪伴角色（" .. comp.label .. "）",
             callback = function()
                 local list = self.cfg.companions or {}
                 if #list > 0 then
@@ -568,7 +568,7 @@ function Plugin:showHome()
     })
     table.insert(buttons, {
         {
-            text = "📊 离线成长轻看板",
+            text = "■ 离线成长轻看板",
             callback = function()
                 self:showOfflineDashboard()
             end,
