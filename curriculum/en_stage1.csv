@@ -1,0 +1,31 @@
+id,stage,theme,word,cn_meaning,phrase,cue,distractor1,distractor2
+en_001,1,Mission,fly,飞,Time to fly!,张开双臂学飞机,run,jump
+en_002,1,Mission,box,盒子/包裹,A package box!,假装递一个快递盒,bag,cup
+en_003,1,Mission,fix,修理,Let's fix it!,拿起小扳手修一修,mix,sit
+en_004,1,Mission,go,出发,Let's go!,挥手准备出发,no,stop
+en_005,1,Mission,help,帮忙,I can help!,举手说我来帮忙,jump,hand
+en_006,1,Tools,hammer,锤子,Tap with a hammer.,敲一敲小锤子,wrench,truck
+en_007,1,Tools,wrench,扳手,Turn the wrench.,拧一拧螺丝,hammer,wheel
+en_008,1,Tools,wheel,轮子,Big round wheel!,转一转圆圆的轮子,bell,ball
+en_009,1,Vehicles,plane,飞机,Look at the plane!,指一指天空,train,boat
+en_010,1,Vehicles,truck,卡车,Big engineering truck!,大工程车出发,bus,car
+en_011,1,Vehicles,boat,小船,Row the boat.,划船去海洋救援,car,bike
+en_012,1,Vehicles,train,火车,Choo choo train!,呜呜开火车,plane,bus
+en_013,1,Ocean,fish,鱼,Swim like a fish!,小手学鱼游,bird,duck
+en_014,1,Ocean,whale,鲸鱼,A huge blue whale!,大鲸鱼喷水,shark,frog
+en_015,1,Ocean,star,星星,Twinkle little star.,闪闪小星星,sun,moon
+en_016,1,Nature,sun,太阳,Bright warm sun!,圆圆的大太阳,moon,rain
+en_017,1,Nature,moon,月亮,Good night moon.,弯弯的月亮,sun,star
+en_018,1,Nature,rain,雨,Rain is falling.,手指学下雨滴答,snow,wind
+en_019,1,Colors,red,红色,A red plane!,找找屋里的红色,blue,green
+en_020,1,Colors,blue,蓝色,The blue sea!,像大海一样的蓝色,red,yellow
+en_021,1,Colors,yellow,黄色,A yellow helmet!,像工程师头盔的黄色,green,purple
+en_022,1,Colors,green,绿色,Green rescue boat!,像小树叶的绿色,blue,red
+en_023,1,Colors,purple,紫色,A purple star!,温柔的紫色,yellow,pink
+en_024,1,Actions,jump,跳,Jump up high!,原地跳一下,run,sleep
+en_025,1,Actions,run,跑,Run fast!,原地小跑两步,walk,sit
+en_026,1,Actions,open,打开,Open the box!,做打开礼物的动作,close,push
+en_027,1,Actions,stop,停下,Red light stop!,立刻定住不动,go,play
+en_028,1,Family,dad,爸爸,Hi Dad!,抱抱爸爸,mom,baby
+en_029,1,Family,mom,妈妈,Love you Mom!,抱抱妈妈,dad,sister
+en_030,1,Feelings,happy,开心,I am happy!,露出大大的笑脸,sad,angry

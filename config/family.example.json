@@ -1,0 +1,46 @@
+{
+  "app_title": "墨芽启蒙 · 今日任务",
+  "child": {
+    "name": "小芽",
+    "role": "小小工程师",
+    "birthday": "2023-01-19"
+  },
+  "session_limit_minutes": 15,
+  "daily_new_limit": {
+    "cn": 3,
+    "en": 3,
+    "math": 4
+  },
+  "companions": [
+    {
+      "id": "dad",
+      "label": "爸爸",
+      "role": "快递员队长",
+      "focus": "英语包裹与数学挑战"
+    },
+    {
+      "id": "mom",
+      "label": "妈妈",
+      "role": "海洋守护者",
+      "focus": "语文共读与情绪引导"
+    },
+    {
+      "id": "grandma",
+      "label": "奶奶",
+      "role": "温柔陪伴员",
+      "focus": "日常识字与翻牌复习"
+    },
+    {
+      "id": "grandpa",
+      "label": "爷爷",
+      "role": "探索警长",
+      "focus": "迷宫数独与时间认知"
+    }
+  ],
+  "messages": {
+    "welcome": "收到总部呼叫！今天的新任务包裹送达啦",
+    "win": "太棒了！任务修好，获得 1 颗能量星",
+    "retry": "差一点点，再仔细看一看哦",
+    "rest": "能量用完啦，回总部充电休息一下吧！"
+  }
+}
