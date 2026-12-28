@@ -346,7 +346,13 @@ function Plugin:computeOfflineStats()
     local today = self:todayStr()
     local total = #self.deck
     local learned, mastered, due = 0, 0, 0
-    local subj = { cn = { l = 0, t = 0 }, en = { l = 0, t = 0 }, math = { l = 0, t = 0 } }
+    local subj = {
+        cn = { l = 0, t = 0 },
+        en = { l = 0, t = 0 },
+        math = { l = 0, t = 0 },
+        safety = { l = 0, t = 0 },
+        science = { l = 0, t = 0 },
+    }
     for _, c in ipairs(self.deck) do
         if subj[c.subject] then subj[c.subject].t = subj[c.subject].t + 1 end
         local st = self.srs[c.id]
@@ -365,8 +371,8 @@ end
 function Plugin:buildQueue(mode)
     local today = self:todayStr()
     local due_list, new_list = {}, {}
-    local lim = self.cfg.daily_new_limit or { cn = 3, en = 3, math = 4 }
-    local added = { cn = 0, en = 0, math = 0 }
+    local lim = self.cfg.daily_new_limit or { cn = 3, en = 3, math = 4, safety = 1, science = 1 }
+    local added = { cn = 0, en = 0, math = 0, safety = 0, science = 0 }
 
     for _, c in ipairs(self.deck) do
         if mode == "daily" or c.subject == mode then
@@ -432,6 +438,8 @@ function Plugin:showOfflineDashboard()
         "语文识字：" .. st.subj.cn.l .. " / " .. st.subj.cn.t,
         "英语包裹：" .. st.subj.en.l .. " / " .. st.subj.en.t,
         "数学工程：" .. st.subj.math.l .. " / " .. st.subj.math.t,
+        "安全警长：" .. st.subj.safety.l .. " / " .. st.subj.safety.t,
+        "趣味科普：" .. st.subj.science.l .. " / " .. st.subj.science.t,
         "--------------------------",
         "提示：连接 Mac 运行 sync_kindle.sh 可生成完整记忆曲线与家庭陪伴看板。",
     }, "\n")
@@ -475,6 +483,22 @@ function Plugin:showHome()
                 callback = function()
                     UIManager:close(dialog)
                     self:startSession("math")
+                end,
+            },
+        },
+        {
+            {
+                text = "🛡️ 安全小课堂",
+                callback = function()
+                    UIManager:close(dialog)
+                    self:startSession("safety")
+                end,
+            },
+            {
+                text = "🔬 趣味科普卡",
+                callback = function()
+                    UIManager:close(dialog)
+                    self:startSession("science")
                 end,
             },
         },

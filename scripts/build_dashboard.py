@@ -63,6 +63,8 @@ def build_html(report, family, is_sample=False):
         ("cn", "语文识字", "#2563eb"),
         ("en", "英语包裹", "#059669"),
         ("math", "数学工程", "#d97706"),
+        ("safety", "安全警长", "#dc2626"),
+        ("science", "趣味科普", "#7c3aed"),
     ]
     subj_html = []
     for key, label, color in subj_meta:

@@ -21,7 +21,13 @@ INTERVALS = [1, 3, 7, 15, 30]  # Box 1..5 in days
 
 def load_curriculum():
     cards = {}
-    for prefix, subject in [("cn_*.csv", "cn"), ("en_*.csv", "en"), ("math_*.csv", "math")]:
+    for prefix, subject in [
+        ("cn_*.csv", "cn"),
+        ("en_*.csv", "en"),
+        ("math_*.csv", "math"),
+        ("safety_*.csv", "safety"),
+        ("science_*.csv", "science"),
+    ]:
         for csv_file in sorted(CURRICULUM_DIR.glob(prefix)):
             with csv_file.open("r", encoding="utf-8") as f:
                 for row in csv.DictReader(f):
@@ -29,6 +35,8 @@ def load_curriculum():
                     title = (
                         row.get("front")
                         or (f"{row.get('word')} ({row.get('cn_meaning')})" if row.get("word") else None)
+                        or row.get("title")
+                        or (f"{row.get('theme')}: {row.get('answer')}" if row.get("scenario") else None)
                         or f"{row.get('theme')}: {row.get('visual_expr')}"
                     )
                     cards[cid] = {
@@ -188,7 +196,13 @@ def compute_srs_and_analytics(events_path: Path, today: dt.date = None):
 
     # Recommendations
     recommendations = []
-    subject_names = {"cn": "语文识字", "en": "英语包裹", "math": "数学工程"}
+    subject_names = {
+        "cn": "语文识字",
+        "en": "英语包裹",
+        "math": "数学工程",
+        "safety": "安全警长",
+        "science": "趣味科普",
+    }
     for subj, sp in subject_progress.items():
         if sp["total_cards"] == 0:
             continue

@@ -9,7 +9,9 @@
   "daily_new_limit": {
     "cn": 3,
     "en": 3,
-    "math": 4
+    "math": 4,
+    "safety": 1,
+    "science": 1
   },
   "companions": [
     {
