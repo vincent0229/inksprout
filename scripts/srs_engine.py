@@ -125,6 +125,11 @@ def compute_srs_and_analytics(events_path: Path, today: dt.date = None):
                 st["wrong"] += 1
                 st["box"] = 1
                 st["next_due"] = (d_obj + dt.timedelta(days=1)).isoformat()
+        elif ev.get("subject") == "explore":
+            subject_events["explore"]["total"] += 1
+            if result == "correct":
+                daily_stats[ev_date]["correct"] += 1
+                subject_events["explore"]["correct"] += 1
 
     # Calculate streak
     sorted_dates = sorted(active_dates)

@@ -8,6 +8,7 @@ data/srs_state.json
 # Generated E-Ink images & build artifacts (rebuilt locally by build_cards.py)
 build/
 koreader_plugin/inksprout.koplugin/art/
+koreader_plugin/inksprout.koplugin/packs/
 koreader_plugin/inksprout.koplugin/deck_data.lua
 koreader_plugin/inksprout.koplugin/family_config.lua
 koreader_plugin/inksprout.koplugin/sync/

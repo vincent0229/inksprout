@@ -192,6 +192,8 @@ end
 -- Plugin lifecycle & data management
 function Plugin:init()
     self.json = dofile(self.path .. "/json.lua")
+    self.pack_bridge = self:safeDofile(self.path .. "/pack_bridge.lua")
+    self.has_explore_pack = self.pack_bridge and self.pack_bridge.hasPack(self.path) or false
     self.sync_dir = self.path .. "/sync"
     ensureDir(self.sync_dir)
     self.events_file = self.sync_dir .. "/events.jsonl"
@@ -294,6 +296,36 @@ function Plugin:recordAttempt(card, is_correct)
     end
     self.srs[card.id] = st
     self:saveSRS()
+end
+
+function Plugin:recordPackActivity(pack_item, is_correct)
+    local today = self:todayStr()
+    local comp = self:currentCompanion()
+    local ev = {
+        ts = os.time(),
+        date = today,
+        card_id = "pack_" .. tostring(pack_item),
+        subject = "explore",
+        result = is_correct and "correct" or "wrong",
+        companion = comp.id,
+    }
+    appendLine(self.events_file, self.json.encode(ev))
+    if is_correct then
+        self.today_done = self.today_done + 1
+    end
+end
+
+function Plugin:openExplorePack(start_page)
+    if not self.has_explore_pack or not self.pack_bridge then
+        UIManager:show(InfoMessage:new{ text = "尚未安装趣味探索扩展包。", timeout = 2 })
+        return
+    end
+    if not self.session_start then
+        self.session_start = os.time()
+    end
+    self.pack_bridge.open(self, start_page or "home", function()
+        self:showHome()
+    end)
 end
 
 function Plugin:checkEyeCareLimit()
@@ -446,34 +478,84 @@ function Plugin:showHome()
                 end,
             },
         },
-        {
-            {
-                text = "👨‍👩‍👧‍👦 切换陪伴角色（" .. comp.label .. "）",
-                callback = function()
-                    local list = self.cfg.companions or {}
-                    if #list > 0 then
-                        self.companion_idx = (self.companion_idx % #list) + 1
-                    end
-                    UIManager:close(dialog)
-                    self:showHome()
-                end,
-            },
-        },
-        {
-            {
-                text = "📊 离线成长轻看板",
-                callback = function()
-                    self:showOfflineDashboard()
-                end,
-            },
-            {
-                text = "退出",
-                callback = function()
-                    UIManager:close(dialog)
-                end,
-            },
-        },
     }
+
+    if self.has_explore_pack then
+        table.insert(buttons, {
+            {
+                text = "📚 国学读本",
+                callback = function()
+                    UIManager:close(dialog)
+                    self:openExplorePack("library")
+                end,
+            },
+            {
+                text = "🧩 迷宫探险",
+                callback = function()
+                    UIManager:close(dialog)
+                    self:openExplorePack("maze")
+                end,
+            },
+            {
+                text = "🔢 数独启蒙",
+                callback = function()
+                    UIManager:close(dialog)
+                    self:openExplorePack("sudoku")
+                end,
+            },
+        })
+        table.insert(buttons, {
+            {
+                text = "🃏 记忆翻牌",
+                callback = function()
+                    UIManager:close(dialog)
+                    self:openExplorePack("levels")
+                end,
+            },
+            {
+                text = "🔍 逻辑与火眼金睛",
+                callback = function()
+                    UIManager:close(dialog)
+                    self:openExplorePack("logic")
+                end,
+            },
+            {
+                text = "🌟 全部趣味乐园",
+                callback = function()
+                    UIManager:close(dialog)
+                    self:openExplorePack("home")
+                end,
+            },
+        })
+    end
+
+    table.insert(buttons, {
+        {
+            text = "👨‍👩‍👧‍👦 切换陪伴角色（" .. comp.label .. "）",
+            callback = function()
+                local list = self.cfg.companions or {}
+                if #list > 0 then
+                    self.companion_idx = (self.companion_idx % #list) + 1
+                end
+                UIManager:close(dialog)
+                self:showHome()
+            end,
+        },
+    })
+    table.insert(buttons, {
+        {
+            text = "📊 离线成长轻看板",
+            callback = function()
+                self:showOfflineDashboard()
+            end,
+        },
+        {
+            text = "退出",
+            callback = function()
+                UIManager:close(dialog)
+            end,
+        },
+    })
 
     dialog = ButtonDialog:new{
         title = title,
