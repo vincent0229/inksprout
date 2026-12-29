@@ -360,7 +360,7 @@ def render_math_card(row):
 
     qimg = Image.new("L", (W, H), 255)
     qdraw = ImageDraw.Draw(qimg)
-    draw_topbar(qdraw, "返回", f"数学乐园 · {theme}", "回家")
+    draw_topbar(qdraw, "返回", f"数学启蒙 · {theme}", "回家")
 
     sym, kind = _detect_symbol_kind(visual_expr)
     token_opts = all(o.strip() in SYMBOL_TO_KIND for o in opts)
@@ -559,14 +559,14 @@ def render_home_ui(family_cfg):
     draw_text_in_box(d, "按记忆曲线智能复习与新学", 118, 158, 320, 34, CN_SANS_CANDIDATES, 22, min_size=16, fill=70)
     draw_pill_button(d, 456, 126, 106, 50, "开始", CN_SERIF_CANDIDATES, 24, inverted=True, radius=14, width=2)
 
-    # 3x2 Main Grid
+    # 3x2 Main Grid: 3 Core Subjects + Explore Hub + Stats + Family Settings
     grid_items = [
         ("语文启蒙", "icon_cn", "menu_cn"),
         ("英语启蒙", "icon_en", "menu_en"),
-        ("数学乐园", "icon_math", "menu_math"),
-        ("安全小课堂", "icon_safety", "start_safety"),
-        ("趣味科普", "icon_science", "start_science"),
+        ("数学启蒙", "icon_math", "menu_math"),
+        ("拓展乐园", "icon_explore", "menu_explore"),
         ("成长看板", "icon_stats", "show_stats"),
+        ("家庭设置", "icon_settings", "show_settings"),
     ]
     hotspots = [
         [474, 20, 108, 52, "exit", ""],
@@ -591,14 +591,29 @@ def render_home_ui(family_cfg):
     draw_text_in_box(d, "点击切换陪伴角色 →", 32, 646, 268, 64, CN_SANS_CANDIDATES, 24, min_size=18, fill=40)
     hotspots.append([18, 632, 564, 92, "toggle_companion", ""])
 
-    limit_min = family_cfg.get("session_limit_minutes", 15)
-    child_name = (family_cfg.get("child") or {}).get("name", "小芽")
-    draw_centered_text(d, f"{child_name}专属墨水屏 · 护眼定时 {limit_min} 分钟 · 离线同步版", 746, load_font(CN_SANS_CANDIDATES, 20), fill=95)
+    # Generic clean footer (no hardcoded child name or fixed minutes; customizable on Kindle in Family Settings)
+    draw_centered_text(d, "离线护眼墨水屏 · 护眼时长与昵称可在「家庭设置」随时调整", 746, load_font(CN_SANS_CANDIDATES, 19), fill=95)
 
     img.save(ART_DIR / "ui_home.png", optimize=True)
 
-    # Render companion overlay badges (250 x 68)
-    for comp in family_cfg.get("companions") or [{"id": "dad", "label": "爸爸"}]:
+    # Render companion overlay badges (250 x 68) for configured + standard family roles
+    builtin_roles = [
+        {"id": "dad", "label": "爸爸"},
+        {"id": "mom", "label": "妈妈"},
+        {"id": "grandma", "label": "奶奶"},
+        {"id": "grandpa", "label": "爷爷"},
+        {"id": "waigong", "label": "外公"},
+        {"id": "waipo", "label": "外婆"},
+        {"id": "custom", "label": "自定义陪伴"},
+    ]
+    seen_ids = set()
+    all_comps = []
+    for comp in (family_cfg.get("companions") or []) + builtin_roles:
+        cid = comp.get("id", "")
+        if cid and cid not in seen_ids:
+            seen_ids.add(cid)
+            all_comps.append(comp)
+    for comp in all_comps:
         cid = comp.get("id", "dad")
         clabel = comp.get("label", "爸爸")
         cimg = Image.new("L", (250, 68), 252)
@@ -606,6 +621,42 @@ def render_home_ui(family_cfg):
         draw_pill_button(cd, 2, 2, 246, 64, f"陪伴：{clabel}", CN_SERIF_CANDIDATES, 26, inverted=True, radius=14, width=2)
         cimg.save(ART_DIR / f"ui_comp_{cid}.png", optimize=True)
 
+    return hotspots
+
+
+def render_explore_menu():
+    """Render the Explore Hub (Safety + Science + Hot-loadable packs/)."""
+    img = Image.new("L", (W, H), 255)
+    d = ImageDraw.Draw(img)
+    draw_topbar(d, "回家", "拓展乐园", "")
+
+    draw_centered_text(d, "内置专题与外挂分龄课程包总入口", 104, load_font(CN_SANS_CANDIDATES, 22), fill=85)
+
+    # Two built-in specialty modules side by side
+    items = [
+        ("安全小课堂", "icon_safety", "start_safety", 24, 160, 266, 220),
+        ("趣味科普", "icon_science", "start_science", 310, 160, 266, 220),
+    ]
+    hotspots = [
+        [18, 18, 108, 52, "go_home", ""],
+    ]
+    for label, icon_key, action, x, y, bw, bh in items:
+        d.rounded_rectangle([x, y, x + bw, y + bh], radius=22, fill=255, outline=0, width=3)
+        ic = render_illustration(icon_key, 104, 104)
+        img.paste(ic, (x + (bw - 104) // 2, y + 26))
+        draw_text_in_box(d, label, x + 12, y + 146, bw - 24, 54, CN_SERIF_CANDIDATES, 32, min_size=22, fill=0)
+        hotspots.append([x, y, bw, bh, action, ""])
+
+    # Large extensible packs entry card
+    d.rounded_rectangle([24, 412, 576, 608], radius=22, fill=252, outline=0, width=3)
+    draw_text_in_box(d, "★  已安装扩展课程包（packs/）", 40, 444, 520, 56, CN_SERIF_CANDIDATES, 32, min_size=22, fill=0)
+    draw_text_in_box(d, "查看并进入所有外挂分龄进阶包与主题新模块", 40, 506, 520, 40, CN_SANS_CANDIDATES, 22, min_size=16, fill=75)
+    draw_pill_button(d, 196, 550, 208, 44, "打开扩展包列表", CN_SERIF_CANDIDATES, 22, inverted=True, radius=12, width=2)
+    hotspots.append([24, 412, 552, 196, "open_packs_list", ""])
+
+    draw_centered_text(d, "新扩展包放入 inksprout.koplugin/packs/ 即可自动识别", 666, load_font(CN_SANS_CANDIDATES, 20), fill=95)
+
+    img.save(ART_DIR / "ui_menu_explore.png", optimize=True)
     return hotspots
 
 
@@ -693,14 +744,13 @@ def render_feedback_assets(family_cfg):
     draw_pill_button(ed, 80, 646, 440, 88, "回到墨芽首页", CN_SERIF_CANDIDATES, 34, inverted=True, radius=20, width=3)
     end_img.save(ART_DIR / "ui_end.png", optimize=True)
 
-    # Eye-Care Rest Screen (600 x 800)
+    # Eye-Care Rest Screen (600 x 800) - generic text without hardcoded fixed minutes
     rest_img = Image.new("L", (W, H), 255)
     rsd = ImageDraw.Draw(rest_img)
     moon = render_illustration("moon", 220, 220)
     rest_img.paste(moon, ((W - 220) // 2, 140))
     draw_centered_text(rsd, "休息一下吧", 398, load_font(CN_SERIF_CANDIDATES, 50), fill=0)
-    limit_min = family_cfg.get("session_limit_minutes", 15)
-    rest_msg = (family_cfg.get("messages") or {}).get("rest", f"已经学习满 {limit_min} 分钟，保护小眼睛哦！")
+    rest_msg = "本次护眼定时已到，让小眼睛远眺放松一下吧！"
     draw_wrapped_text(rsd, rest_msg, 480, load_font(CN_SANS_CANDIDATES, 26), max_width=500, fill=60)
     draw_pill_button(rsd, 80, 646, 440, 88, "回到墨芽首页", CN_SERIF_CANDIDATES, 34, inverted=True, radius=20, width=3)
     rest_img.save(ART_DIR / "ui_rest.png", optimize=True)
@@ -789,7 +839,8 @@ def main():
         "home": render_home_ui(family_cfg),
         "menu_cn": render_subject_menu("cn", "语文启蒙", collect_themes(cards, "cn")),
         "menu_en": render_subject_menu("en", "英语启蒙", collect_themes(cards, "en")),
-        "menu_math": render_subject_menu("math", "数学乐园", collect_themes(cards, "math")),
+        "menu_math": render_subject_menu("math", "数学启蒙", collect_themes(cards, "math")),
+        "menu_explore": render_explore_menu(),
         "mode_cn": render_mode_picker("cn", "语文启蒙", "图卡自由翻看（上一张 / 下一张）", "看图选字闯关（记忆曲线）"),
         "mode_en": render_mode_picker("en", "英语启蒙", "双语图卡翻看（上一张 / 下一张）", "看图选英文闯关（记忆曲线）"),
     }

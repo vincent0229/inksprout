@@ -2,6 +2,13 @@
 
 All notable changes to **InkSprout (墨芽亲子启蒙)** will be documented in this file.
 
+## [1.2.0] - 2026-12-29
+### Added & Changed
+- **Unified Home Architecture**: Unified core subjects as 「语文启蒙 / 英语启蒙 / 数学启蒙」 on Row 1, and reorganized Row 2 into 「拓展乐园 / 成长看板 / 家庭设置」.
+- **Explore Hub (`menu_explore`)**: Moved Safety & Science modules into 「拓展乐园」 alongside a dedicated hot-loadable `packs/` launcher so unlimited age-graded expansion packs can be added without cluttering the home screen.
+- **On-Device Family Settings (`sync/profile.json`)**: Removed hardcoded child name and fixed timer text from rendered PNGs; parents can now directly customize child nickname, eye-care timer (`10/15/20/30 min` or Off), companion roles/nicknames (with 6 built-in family roles), and daily learning pace right on Kindle without needing Python.
+- **Zero-Barrier Onboarding**: Added `scripts/kindle_doctor.py`, free self-service jailbreak/KOReader guide, and WorkBuddy AI collaboration SOP.
+
 ## [1.1.0] - 2026-12-29
 ### Added
 - **Fullscreen Storybook UI & Non-Blocking Feedback**:

@@ -606,6 +606,14 @@ def _draw_icon(d, key, cx, cy, s):
         d.rounded_rectangle([cx - s * 0.24, cy + s * 0.04, cx - s * 0.10, cy + s * 0.26], radius=4, fill=LIGHT, outline=INK, width=sw)
         d.rounded_rectangle([cx - s * 0.07, cy - s * 0.10, cx + s * 0.07, cy + s * 0.26], radius=4, fill=MID, outline=INK, width=sw)
         d.rounded_rectangle([cx + s * 0.10, cy - s * 0.24, cx + s * 0.24, cy + s * 0.26], radius=4, fill=DARK, outline=INK, width=sw)
+    elif key == "icon_explore":  # Compass / Discovery box
+        r = s * 0.32
+        d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=LIGHT, outline=INK, width=sw)
+        d.polygon([(cx, cy - r * 0.68), (cx + r * 0.24, cy), (cx, cy + r * 0.68), (cx - r * 0.24, cy)], fill=PAPER, outline=INK, width=sw)
+        d.polygon([(cx, cy - r * 0.68), (cx + r * 0.24, cy), (cx - r * 0.24, cy)], fill=DARK, outline=INK, width=sw)
+        d.ellipse([cx - r * 0.12, cy - r * 0.12, cx + r * 0.12, cy + r * 0.12], fill=PAPER, outline=INK, width=3)
+    elif key == "icon_settings":  # Gear
+        draw_shape_token(d, "gear", cx, cy, s * 0.78)
     elif key == "icon_trophy":
         d.rounded_rectangle([cx - s * 0.22, cy - s * 0.26, cx + s * 0.22, cy + s * 0.08], radius=24, fill=LIGHT, outline=INK, width=sw)
         d.line([cx, cy + s * 0.08, cx, cy + s * 0.24], fill=INK, width=sw + 2)

@@ -10,6 +10,8 @@ local GestureRange = require("ui/gesturerange")
 local ImageWidget = require("ui/widget/imagewidget")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
+local ButtonDialog = require("ui/widget/buttondialog")
+local InputDialog = require("ui/widget/inputdialog")
 local InfoMessage = require("ui/widget/infomessage")
 local lfs = require("libs/libkoreader-lfs")
 local _ = require("gettext")
@@ -156,9 +158,13 @@ function SproutBoard:render()
         self:addLayer("ui_home", 0, 0, 600, 800)
         local comp = self.plugin:currentCompanion()
         if comp and comp.id then
-            self:addLayer("ui_comp_" .. comp.id, 316, 644, 250, 68)
+            local badge = "ui_comp_" .. comp.id
+            if not lfs.attributes(self.plugin.path .. "/art/" .. badge .. ".png", "mode") then
+                badge = "ui_comp_custom"
+            end
+            self:addLayer(badge, 316, 644, 250, 68)
         end
-    elseif s == "menu_cn" or s == "menu_en" or s == "menu_math" then
+    elseif s == "menu_cn" or s == "menu_en" or s == "menu_math" or s == "menu_explore" then
         self:addLayer("ui_" .. s, 0, 0, 600, 800)
     elseif s == "mode_cn" or s == "mode_en" then
         self:addLayer("ui_" .. s, 0, 0, 600, 800)
@@ -285,6 +291,7 @@ function SproutBoard:handleMenuAction(action, arg)
         local list = self.plugin.cfg.companions or {}
         if #list > 0 then
             self.plugin.companion_idx = (self.plugin.companion_idx % #list) + 1
+            self.plugin:saveProfile()
         end
         self:render()
         UIManager:setDirty(self, "ui", self.dimen)
@@ -292,10 +299,24 @@ function SproutBoard:handleMenuAction(action, arg)
     elseif action == "show_stats" then
         self.plugin:showOfflineDashboard()
         return true
+    elseif action == "show_settings" then
+        self.plugin:showFamilySettings(function()
+            if not self.closed then
+                self:render()
+                UIManager:setDirty(self, "ui", self.dimen)
+            end
+        end)
+        return true
     elseif action == "start_daily" then
         return self:startSessionQueue(self.plugin:buildQueue("daily"), "home", false)
-    elseif action == "menu_cn" or action == "menu_en" or action == "menu_math" then
+    elseif action == "menu_cn" or action == "menu_en" or action == "menu_math" or action == "menu_explore" then
         return self:go(action)
+    elseif action == "open_packs_list" then
+        self.plugin:showPacksPicker(function(pack_id)
+            local q = self.plugin:cardsByPack(pack_id)
+            self:startSessionQueue(q, "menu_explore", false)
+        end)
+        return true
     elseif action == "srs_cn" then
         return self:startSessionQueue(self.plugin:buildQueue("cn"), "menu_cn", false)
     elseif action == "srs_en" then
@@ -322,9 +343,9 @@ function SproutBoard:handleMenuAction(action, arg)
         local q = shuffleCopy(self.plugin:cardsBySubjectTheme("math", arg or "__ALL__"))
         return self:startSessionQueue(q, "menu_math", true)
     elseif action == "start_safety" then
-        return self:startSessionQueue(self.plugin:buildQueue("safety"), "home", true)
+        return self:startSessionQueue(self.plugin:buildQueue("safety"), "menu_explore", true)
     elseif action == "start_science" then
-        return self:startSessionQueue(self.plugin:buildQueue("science"), "home", false)
+        return self:startSessionQueue(self.plugin:buildQueue("science"), "menu_explore", false)
     end
     return true
 end
@@ -343,7 +364,7 @@ function SproutBoard:onSproutTap(_, ev)
     end
 
     -- Menu screens driven by hotspots from deck_data.lua
-    if s == "home" or s == "menu_cn" or s == "menu_en" or s == "menu_math" or s == "mode_cn" or s == "mode_en" then
+    if s == "home" or s == "menu_cn" or s == "menu_en" or s == "menu_math" or s == "menu_explore" or s == "mode_cn" or s == "mode_en" then
         local spots = (self.plugin.menus and self.plugin.menus[s]) or {}
         for _, sp in ipairs(spots) do
             if hit(x, y, sp[1], sp[2], sp[3], sp[4]) then
@@ -432,6 +453,7 @@ function Plugin:init()
     self.events_file = self.sync_dir .. "/events.jsonl"
     self.state_file = self.sync_dir .. "/srs_state.json"
     self.clock_file = self.sync_dir .. "/clock.json"
+    self.profile_file = self.sync_dir .. "/profile.json"
 
     local raw_deck = self:safeDofile(self.path .. "/deck_data.lua") or {}
     if type(raw_deck.cards) == "table" then
@@ -461,6 +483,7 @@ function Plugin:init()
     self:loadExternalPacks()
     self.companion_idx = 1
     self:applyTodayCompanion()
+    self:loadProfile()
     self.session_start = nil
     self.today_done = 0
 
@@ -518,6 +541,7 @@ function Plugin:loadExternalPacks()
                 for _, c in ipairs(cards) do
                     if type(c) == "table" and c.id and c.subject then
                         c._art_dir = pack_dir .. "/art"
+                        c._pack_id = manifest.id or entry
                         table.insert(self.deck, c)
                         added = added + 1
                     end
@@ -579,6 +603,263 @@ function Plugin:cardsBySubjectTheme(subject, theme)
     return res
 end
 
+function Plugin:cardsByPack(pack_id)
+    local res = {}
+    for _, c in ipairs(self.deck) do
+        if c._pack_id == pack_id then
+            table.insert(res, c)
+        end
+    end
+    return res
+end
+
+function Plugin:loadProfile()
+    local raw = readFile(self.profile_file)
+    if not raw then return end
+    local ok, p = pcall(self.json.decode, raw)
+    if not ok or type(p) ~= "table" then return end
+    self.cfg.child = self.cfg.child or { name = "小芽" }
+    if type(p.child_name) == "string" and p.child_name ~= "" then
+        self.cfg.child.name = p.child_name
+    end
+    if type(p.session_limit_minutes) == "number" then
+        self.cfg.session_limit_minutes = p.session_limit_minutes
+    end
+    if type(p.companions) == "table" and #p.companions > 0 then
+        self.cfg.companions = p.companions
+    end
+    if type(p.companion_idx) == "number" and p.companion_idx >= 1 and p.companion_idx <= #(self.cfg.companions or {}) then
+        self.companion_idx = p.companion_idx
+    end
+    if type(p.daily_pace) == "string" then
+        self.daily_pace = p.daily_pace
+        self:applyDailyPace(p.daily_pace)
+    end
+end
+
+function Plugin:applyDailyPace(pace)
+    if pace == "light" then
+        self.cfg.daily_new_limit = { cn = 2, en = 2, math = 2, safety = 1, science = 1 }
+    elseif pace == "intensive" then
+        self.cfg.daily_new_limit = { cn = 5, en = 5, math = 6, safety = 2, science = 2 }
+    else
+        self.cfg.daily_new_limit = { cn = 3, en = 3, math = 4, safety = 1, science = 1 }
+    end
+end
+
+function Plugin:saveProfile()
+    local payload = {
+        child_name = (self.cfg.child and self.cfg.child.name) or "小芽",
+        session_limit_minutes = self.cfg.session_limit_minutes or 15,
+        companions = self.cfg.companions or {},
+        companion_idx = self.companion_idx or 1,
+        daily_pace = self.daily_pace or "standard",
+    }
+    writeFile(self.profile_file, self.json.encode(payload))
+end
+
+function Plugin:showPacksPicker(on_pick)
+    if #(self.loaded_packs or {}) == 0 then
+        UIManager:show(InfoMessage:new{
+            text = "当前尚未安装外挂扩展包。\n\n如何添加新课程包：\n将扩展包文件夹（含 pack.lua 与 art/）复制到 Kindle 的\nkoreader/plugins/inksprout.koplugin/packs/\n目录下，重启 KOReader 即可自动显示在这里。",
+            timeout = 5,
+        })
+        return
+    end
+    local dialog
+    local buttons = {}
+    for _, pk in ipairs(self.loaded_packs) do
+        table.insert(buttons, {
+            {
+                text = pk.title .. "（" .. tostring(pk.count) .. " 张）",
+                callback = function()
+                    UIManager:close(dialog)
+                    if on_pick then on_pick(pk.id) end
+                end,
+            },
+        })
+    end
+    table.insert(buttons, {
+        {
+            text = "关闭",
+            callback = function() UIManager:close(dialog) end,
+        },
+    })
+    dialog = ButtonDialog:new{
+        title = "已安装扩展课程包（packs/）",
+        buttons = buttons,
+    }
+    UIManager:show(dialog)
+end
+
+function Plugin:showFamilySettings(on_updated)
+    local child_name = (self.cfg.child and self.cfg.child.name) or "小芽"
+    local lim = self.cfg.session_limit_minutes
+    if lim == nil then lim = 15 end
+    local lim_text = (lim == 0) and "已关闭" or (tostring(lim) .. " 分钟")
+    local comp = self:currentCompanion()
+    local pace = self.daily_pace or "standard"
+    local pace_map = { light = "轻松（每日少量）", standard = "标准（推荐）", intensive = "进阶（每日加量）" }
+
+    local dialog
+    local function reopen()
+        if on_updated then on_updated() end
+        self:showFamilySettings(on_updated)
+    end
+
+    local buttons = {
+        {
+            {
+                text = "宝宝昵称：" .. child_name .. "（点此修改）",
+                callback = function()
+                    UIManager:close(dialog)
+                    local input
+                    input = InputDialog:new{
+                        title = "修改宝宝昵称",
+                        input = child_name,
+                        buttons = {
+                            {
+                                { text = "取消", callback = function() UIManager:close(input); reopen() end },
+                                {
+                                    text = "保存",
+                                    is_enter_default = true,
+                                    callback = function()
+                                        local val = input:getInputText()
+                                        if val and val ~= "" then
+                                            self.cfg.child = self.cfg.child or {}
+                                            self.cfg.child.name = val
+                                            self:saveProfile()
+                                        end
+                                        UIManager:close(input)
+                                        reopen()
+                                    end,
+                                },
+                            },
+                        },
+                    }
+                    UIManager:show(input)
+                    input:onShowKeyboard()
+                end,
+            },
+        },
+        {
+            {
+                text = "护眼定时：" .. lim_text .. "（点此切换）",
+                callback = function()
+                    local cycle = { 10, 15, 20, 30, 0 }
+                    local next_val = 15
+                    for idx, v in ipairs(cycle) do
+                        if v == lim then
+                            next_val = cycle[(idx % #cycle) + 1]
+                            break
+                        end
+                    end
+                    self.cfg.session_limit_minutes = next_val
+                    self:saveProfile()
+                    UIManager:close(dialog)
+                    reopen()
+                end,
+            },
+        },
+        {
+            {
+                text = "当前陪伴：" .. comp.label .. "（切换角色）",
+                callback = function()
+                    local list = self.cfg.companions or {}
+                    if #list > 0 then
+                        self.companion_idx = (self.companion_idx % #list) + 1
+                        self:saveProfile()
+                    end
+                    UIManager:close(dialog)
+                    reopen()
+                end,
+            },
+            {
+                text = "改称呼",
+                callback = function()
+                    UIManager:close(dialog)
+                    local input
+                    input = InputDialog:new{
+                        title = "自定义当前陪伴称呼",
+                        input = comp.label,
+                        buttons = {
+                            {
+                                { text = "取消", callback = function() UIManager:close(input); reopen() end },
+                                {
+                                    text = "保存",
+                                    is_enter_default = true,
+                                    callback = function()
+                                        local val = input:getInputText()
+                                        if val and val ~= "" and self.cfg.companions and self.cfg.companions[self.companion_idx] then
+                                            self.cfg.companions[self.companion_idx].label = val
+                                            self:saveProfile()
+                                        end
+                                        UIManager:close(input)
+                                        reopen()
+                                    end,
+                                },
+                            },
+                        },
+                    }
+                    UIManager:show(input)
+                    input:onShowKeyboard()
+                end,
+            },
+        },
+        {
+            {
+                text = "重置为 6 大常用角色（爸/妈/奶/爷/外公/外婆）",
+                callback = function()
+                    self.cfg.companions = {
+                        { id = "dad", label = "爸爸" },
+                        { id = "mom", label = "妈妈" },
+                        { id = "grandma", label = "奶奶" },
+                        { id = "grandpa", label = "爷爷" },
+                        { id = "waigong", label = "外公" },
+                        { id = "waipo", label = "外婆" },
+                    }
+                    self.companion_idx = 1
+                    self:saveProfile()
+                    UIManager:close(dialog)
+                    reopen()
+                end,
+            },
+        },
+        {
+            {
+                text = "每日新卡强度：" .. (pace_map[pace] or "标准"),
+                callback = function()
+                    local order = { "light", "standard", "intensive" }
+                    local nxt = "standard"
+                    for i, k in ipairs(order) do
+                        if k == pace then nxt = order[(i % #order) + 1]; break end
+                    end
+                    self.daily_pace = nxt
+                    self:applyDailyPace(nxt)
+                    self:saveProfile()
+                    UIManager:close(dialog)
+                    reopen()
+                end,
+            },
+        },
+        {
+            {
+                text = "完成并返回首页",
+                callback = function()
+                    UIManager:close(dialog)
+                    if on_updated then on_updated() end
+                end,
+            },
+        },
+    }
+
+    dialog = ButtonDialog:new{
+        title = "【家庭个性化设置】（保存至 sync/profile.json，升级不丢失）",
+        buttons = buttons,
+    }
+    UIManager:show(dialog)
+end
+
 function Plugin:recordAttempt(card, is_correct)
     local today = self:todayStr()
     local comp = self:currentCompanion()
@@ -611,7 +892,10 @@ end
 
 function Plugin:checkEyeCareLimit()
     if not self.session_start then return false end
-    local limit_sec = (self.cfg.session_limit_minutes or 15) * 60
+    local lim = self.cfg.session_limit_minutes
+    if lim == nil then lim = 15 end
+    if lim <= 0 then return false end
+    local limit_sec = lim * 60
     if os.time() - self.session_start >= limit_sec then
         self.session_start = nil
         return true
@@ -693,9 +977,10 @@ function Plugin:showOfflineDashboard()
         "--------------------------",
         "语文启蒙：" .. st.subj.cn.l .. " / " .. st.subj.cn.t,
         "英语启蒙：" .. st.subj.en.l .. " / " .. st.subj.en.t,
-        "数学乐园：" .. st.subj.math.l .. " / " .. st.subj.math.t,
+        "数学启蒙：" .. st.subj.math.l .. " / " .. st.subj.math.t,
         "安全警长：" .. st.subj.safety.l .. " / " .. st.subj.safety.t,
         "趣味科普：" .. st.subj.science.l .. " / " .. st.subj.science.t,
+        "护眼定时：" .. ((self.cfg.session_limit_minutes == 0) and "已关闭" or (tostring(self.cfg.session_limit_minutes or 15) .. " 分钟")),
         "已加载扩展包：" .. tostring(#(self.loaded_packs or {})) .. " 个（packs/ 热插拔）",
         "--------------------------",
         "提示：连接 Mac 运行 sync_kindle.sh 可生成完整成长看板。",
