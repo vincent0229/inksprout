@@ -21,6 +21,7 @@ mkdir -p "$STAGE_DIR/koreader/plugins/inksprout.koplugin" \
          "$STAGE_DIR/config" \
          "$STAGE_DIR/curriculum" \
          "$STAGE_DIR/scripts" \
+         "$STAGE_DIR/docs" \
          "$STAGE_DIR/assets" \
          "$STAGE_DIR/data"
 
@@ -41,8 +42,12 @@ cp "$ROOT/scripts/build_cards.py" \
    "$ROOT/scripts/illustrations.py" \
    "$ROOT/scripts/srs_engine.py" \
    "$ROOT/scripts/build_dashboard.py" \
+   "$ROOT/scripts/kindle_doctor.py" \
    "$ROOT/scripts/sync_kindle.sh" \
    "$STAGE_DIR/scripts/"
+cp "$ROOT/docs/KINDLE_JAILBREAK_KOREADER_GUIDE.md" \
+   "$ROOT/docs/AI_KINDLE_PREP_SOP.md" \
+   "$STAGE_DIR/docs/"
 cp "$ROOT/assets/logo.svg" "$STAGE_DIR/assets/"
 cp "$ROOT/data/sample_events.jsonl" "$STAGE_DIR/data/"
 cp "$ROOT/README.md" "$ROOT/CHANGELOG.md" "$ROOT/LICENSE" "$STAGE_DIR/"
@@ -59,7 +64,13 @@ cat > "$STAGE_DIR/安装说明-直接丢给AI也能帮你装.txt" <<EOF
 2. 把这个压缩包（或解压后的文件夹）直接拖给你的 AI 助手（例如 WorkBuddy）。
 3. 复制下面这句话发给 AI 即可：
 
-   「请阅读包里的 AI_INSTALL_GUIDE.md，帮我把墨芽亲子启蒙安全安装到我连上电脑的 Kindle 里，注意保留我之前可能有的学习记录。」
+   - 如果你的 Kindle **已经装好 KOReader**：
+     「请阅读包里的 AI_INSTALL_GUIDE.md，帮我把墨芽亲子启蒙安全安装到我连上电脑的 Kindle 里，注意保留我之前可能有的学习记录。」
+
+   - 如果你的 Kindle **还没越狱 / 还没装 KOReader**：
+     「请先阅读包里的 docs/AI_KINDLE_PREP_SOP.md，运行 scripts/kindle_doctor.py 体检我连上电脑的 Kindle，然后一步步协助我完成越狱、安装 KOReader 和墨芽亲子启蒙。」
+
+   （也可以自己看包里的 docs/KINDLE_JAILBREAK_KOREADER_GUIDE.md 免费保姆级自助指南）
 
 4. 等 AI 提示安装完成后，在电脑上“安全弹出 Kindle”再拔线。
 5. 在 Kindle 打开 KOReader → 点顶部菜单 → 工具图标 →「墨芽启蒙」即可开玩！
@@ -87,6 +98,8 @@ cat > "$STAGE_DIR/AI_INSTALL_GUIDE.md" <<EOF
 # AI 智能体安装执行手册（InkSprout 墨芽亲子启蒙 ${VERSION}）
 
 > 本文档专供桌面 AI 智能体（如 WorkBuddy、本地编程助手等）阅读执行。请严格按以下安全步骤帮用户将本离线包安装到 Kindle，**全程无需访问互联网或 GitHub**。
+>
+> **前置判断**：如果不确定用户的 Kindle 是否已完成越狱并安装 KOReader，请先执行 \`python3 scripts/kindle_doctor.py\` 进行体检；若尚未越狱或未装 KOReader，请转入 \`docs/AI_KINDLE_PREP_SOP.md\` 按 5 步人机协作 SOP 辅助用户完成前置环境准备。
 
 ## 1. 包内预置成品说明
 本包已经用公版配置预渲染好全部 199 张 \`600×800\` 墨水屏图卡与插件文件，位于：

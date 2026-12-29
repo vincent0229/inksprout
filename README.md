@@ -79,9 +79,10 @@ inksprout/
 
 ## 快速上手
 
-### 1. 环境准备
-- 已越狱并安装 **KOReader** 的触屏 Kindle
-- macOS / Linux + Python 3 + Pillow：
+### 1. 环境准备（还没越狱或未装 KOReader？）
+- 需要一台已越狱并安装 **KOReader** 的触屏 Kindle。
+- **免费保姆自助指南**：如果你手里是还没越狱的吃灰 Kindle，请直接阅读 [Kindle 越狱与 KOReader 保姆级自助指南](./docs/KINDLE_JAILBREAK_KOREADER_GUIDE.md)，或直接把离线包丢给 WorkBuddy 等桌面智能体按 [AI 人机协作安装 SOP](./docs/AI_KINDLE_PREP_SOP.md)（配合 `scripts/kindle_doctor.py` 一键体检）协助完成。
+- macOS / Linux + Python 3 + Pillow（仅自行修改 CSV 重新制卡时需要；直接用离线成品包可免装 Python）：
   ```bash
   pip3 install pillow
   ```
@@ -134,7 +135,7 @@ chmod +x scripts/sync_kindle.sh
 | :--- | :--- | :--- |
 | **核心引擎与插件** | 完整开源（含 SRS、护眼锁、周课表、看板） | 与社区版完全一致 |
 | **内置课程内容** | 5 大模块 110 张 Stage 1 体验卡（语/数/英/安全/科普） | 3–6 岁分龄进阶包（300–800 字、短句阅读、自然拼读、专题科普 + 原创黑白简笔画插画） |
-| **部署方式** | 自行运行 Python 脚本生成并同步 | 提供**开箱即用成品包**（免装 Python，直接拖进 Kindle）及远程部署指导 |
+| **部署与上手方式** | 自行运行脚本，或使用免费离线包 + 保姆自助指南 / AI 辅助安装器 | 原则上不提供 1v1 代装；周末/节假日视档期开放极少量高价 VIP 远程预约 |
 | **家庭专属定制** | 通过编辑 `family.local.json` 自助配置 | 1v1 定制宝宝专属称呼、鼓励语及家庭照片四格看图说话卡 |
 
 > 如需获取免折腾成品包、分龄进阶词库或家庭专属定制，欢迎关注小红书账号：**「墨芽亲子启蒙」**（筹备上线中，后续更新主页链接）。
