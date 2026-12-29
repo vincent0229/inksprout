@@ -68,9 +68,10 @@ python3 "$ROOT/scripts/build_dashboard.py"
 python3 "$ROOT/scripts/build_cards.py"
 
 echo "=== [InkSprout] 4/4 同步插件、卡片与校准状态至 Kindle ==="
-mkdir -p "$KINDLE_PLUGIN/sync"
+mkdir -p "$KINDLE_PLUGIN/sync" "$KINDLE_PLUGIN/packs"
 rsync -av --delete \
     --exclude 'sync/' \
+    --exclude 'packs/' \
     --exclude '._*' \
     "$LOCAL_PLUGIN/" "$KINDLE_PLUGIN/"
 
@@ -84,6 +85,7 @@ cat > "$KINDLE_PLUGIN/sync/clock.json" <<EOF
 {"synced_date":"$(date +%Y-%m-%d)","synced_ts":$(date +%s)}
 EOF
 find "$KINDLE_PLUGIN" -name '._*' -delete 2>/dev/null || true
+rm -f "$KINDLE_VOL/koreader/plugins/._inksprout.koplugin" 2>/dev/null || true
 
 echo ""
 echo "✅ 同步完成！"

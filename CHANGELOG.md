@@ -2,6 +2,16 @@
 
 All notable changes to **InkSprout (墨芽亲子启蒙)** will be documented in this file.
 
+## [1.1.0] - 2026-12-29
+### Added
+- **Fullscreen Storybook UI & Non-Blocking Feedback**:
+  - Replaced KOReader `ButtonDialog` home menu and `InfoMessage` quiz popups with a 600×800 fullscreen layered visual board (`SproutBoard`), featuring a 3×2 illustrated home grid, instant companion badge switching, subject category grids, browse/quiz dual modes, and overlay win/retry banners.
+- **Original E-Ink Vector Illustration Engine (`scripts/illustrations.py`)**:
+  - Added 2× supersampled 4-tone grayscale storybook illustrations for all Stage 1 Chinese & English cards, home icons, and graphical Math layouts (counting grids, side-by-side comparison cards, visual addition/subtraction, and icon pattern sequences).
+  - Supports drop-in custom PNG overrides via `assets/illustrations/<card_id>.png`.
+- **AI-Agent & Human Friendly Offline Release Packager (`scripts/build_release.sh`)**:
+  - Builds a privacy-safe, zero-dependency offline ZIP package with pre-rendered public cards, `AI_INSTALL_GUIDE.md` (for desktop AI agents such as WorkBuddy), human quick-start instructions, and a cross-platform `install_to_kindle.py` installer.
+
 ## [1.0.0] - 2026-12-28
 ### Added
 - **Kindle / KOReader Offline Plugin (`inksprout.koplugin`)**:

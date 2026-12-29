@@ -1,6 +1,7 @@
--- InkSprout KOReader Plugin
--- Offline-first E-Ink early learning engine with Leitner 5-box SRS,
--- family companion tracking, offline mini-dashboard, eye-care timer, and USB sync.
+-- InkSprout KOReader Plugin (Storybook Fullscreen Edition)
+-- Offline-first E-Ink early learning engine with fullscreen visual navigation,
+-- non-blocking overlay feedback, Leitner 5-box SRS, family companion tracking,
+-- offline mini-dashboard, eye-care timer, and USB sync.
 
 local UIManager = require("ui/uimanager")
 local Screen = require("device").screen
@@ -9,7 +10,6 @@ local GestureRange = require("ui/gesturerange")
 local ImageWidget = require("ui/widget/imagewidget")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
-local ButtonDialog = require("ui/widget/buttondialog")
 local InfoMessage = require("ui/widget/infomessage")
 local lfs = require("libs/libkoreader-lfs")
 local _ = require("gettext")
@@ -72,135 +72,360 @@ local function hit(x, y, a, b, w, h)
     return x >= a and x < a + w and y >= b and y < b + h
 end
 
--- Fullscreen card view (600x800 logical coordinate system)
-local CardBoard = InputContainer:extend{
+local function shuffleCopy(list)
+    local arr = {}
+    for i = 1, #list do arr[i] = list[i] end
+    for i = #arr, 2, -1 do
+        local j = math.random(i)
+        arr[i], arr[j] = arr[j], arr[i]
+    end
+    return arr
+end
+
+-- ===========================================================================
+-- Fullscreen Layered Storybook Board (600x800 logical coordinate space)
+-- ===========================================================================
+local SproutBoard = InputContainer:extend{
     modal = true,
     covers_fullscreen = true,
     stop_events_propagation = true,
 }
 
-function CardBoard:init()
+function SproutBoard:init()
     self.w, self.h = Screen:getWidth(), Screen:getHeight()
     self.dimen = Geom:new{ x = 0, y = 0, w = self.w, h = self.h }
     self.ges_events.SproutTap = { GestureRange:new{ ges = "tap", range = self.dimen } }
+    self.layers = {}
+    self.closed = false
+    self.screen = "home"
+    self.back_screen = "home"
+    self.selected_theme = "__ALL__"
+    self.queue = {}
     self.idx = 1
-    self.phase = "learn" -- "learn" or "quiz"
-    self.img = nil
-    self:loadCurrent()
+    self.phase = "quiz"
+    self.banner = nil
+    self.pending_token = nil
+    self:render()
 end
 
-function CardBoard:clearImg()
-    if self.img then
-        self.img:free()
-        self.img = nil
+function SproutBoard:clearLayers()
+    for _, layer in ipairs(self.layers) do
+        if layer.img then layer.img:free() end
+    end
+    self.layers = {}
+end
+
+function SproutBoard:onCloseWidget()
+    self.closed = true
+    self.pending_token = nil
+    self:clearLayers()
+end
+
+function SproutBoard:paintTo(bb, x, y)
+    for _, layer in ipairs(self.layers) do
+        layer.img:paintTo(bb, x + layer.x, y + layer.y)
     end
 end
 
-function CardBoard:onCloseWidget()
-    self:clearImg()
-    if self.on_done then self.on_done() end
+function SproutBoard:addLayer(name, x, y, w, h, art_dir)
+    local base_dir = art_dir or (self.plugin.path .. "/art")
+    local path = base_dir .. "/" .. name .. ".png"
+    if not lfs.attributes(path, "mode") and art_dir then
+        path = self.plugin.path .. "/art/" .. name .. ".png"
+    end
+    if not lfs.attributes(path, "mode") then return end
+    local sx = math.floor(x * self.w / 600)
+    local sy = math.floor(y * self.h / 800)
+    local sw = math.floor(w * self.w / 600)
+    local sh = math.floor(h * self.h / 800)
+    table.insert(self.layers, {
+        x = sx,
+        y = sy,
+        img = ImageWidget:new{
+            file = path,
+            width = sw,
+            height = sh,
+        },
+    })
 end
 
-function CardBoard:paintTo(bb, x, y)
-    if self.img then
-        self.img:paintTo(bb, x, y)
+function SproutBoard:render()
+    self:clearLayers()
+    local s = self.screen
+    if s == "home" then
+        self:addLayer("ui_home", 0, 0, 600, 800)
+        local comp = self.plugin:currentCompanion()
+        if comp and comp.id then
+            self:addLayer("ui_comp_" .. comp.id, 316, 644, 250, 68)
+        end
+    elseif s == "menu_cn" or s == "menu_en" or s == "menu_math" then
+        self:addLayer("ui_" .. s, 0, 0, 600, 800)
+    elseif s == "mode_cn" or s == "mode_en" then
+        self:addLayer("ui_" .. s, 0, 0, 600, 800)
+    elseif s == "end" then
+        self:addLayer("ui_end", 0, 0, 600, 800)
+    elseif s == "rest" then
+        self:addLayer("ui_rest", 0, 0, 600, 800)
+    elseif s == "browse" or s == "session" then
+        local card = self.queue[self.idx]
+        if card then
+            local img_name
+            if s == "browse" then
+                img_name = (card.learn_img and card.learn_img ~= "") and card.learn_img or card.quiz_img
+            else
+                if self.phase == "learn" and card.learn_img and card.learn_img ~= "" then
+                    img_name = card.learn_img
+                else
+                    img_name = card.quiz_img
+                end
+            end
+            self:addLayer(img_name, 0, 0, 600, 800, card._art_dir)
+        end
+    end
+
+    if self.banner == "win" then
+        self:addLayer("ui_banner_win", 32, 486, 536, 82)
+    elseif self.banner == "retry" then
+        self:addLayer("ui_banner_retry", 32, 486, 536, 82)
     end
 end
 
-function CardBoard:loadCurrent()
-    self:clearImg()
-    local card = self.queue[self.idx]
-    if not card then
-        UIManager:close(self)
+function SproutBoard:go(screen_name, full_refresh)
+    self.banner = nil
+    self.pending_token = nil
+    self.screen = screen_name
+    self:render()
+    local refresh_mode = (full_refresh or screen_name == "home") and "full" or "ui"
+    UIManager:setDirty(self, refresh_mode, self.dimen)
+    return true
+end
+
+function SproutBoard:showBanner(kind)
+    self.banner = kind
+    self:render()
+    UIManager:setDirty(self, "ui", self.dimen)
+    local token = {}
+    self.pending_token = token
+    if kind == "win" then
+        UIManager:scheduleIn(0.95, function()
+            if self.closed or self.pending_token ~= token then return end
+            self.pending_token = nil
+            self.banner = nil
+            self:advanceSession()
+        end)
+    elseif kind == "retry" then
+        UIManager:scheduleIn(0.85, function()
+            if self.closed or self.pending_token ~= token then return end
+            self.pending_token = nil
+            self.banner = nil
+            self:render()
+            UIManager:setDirty(self, "ui", self.dimen)
+        end)
+    end
+    return true
+end
+
+function SproutBoard:startBrowse(subject, theme, back_screen)
+    local list = self.plugin:cardsBySubjectTheme(subject, theme)
+    if #list == 0 then
+        UIManager:show(InfoMessage:new{ text = "该主题暂时还没有图卡哦。", timeout = 2 })
+        return true
+    end
+    self.queue = list
+    self.idx = 1
+    self.back_screen = back_screen or ("menu_" .. subject)
+    return self:go("browse")
+end
+
+function SproutBoard:startSessionQueue(q, back_screen, direct_quiz)
+    if #q == 0 then
         UIManager:show(InfoMessage:new{
-            text = self.plugin:msg("win") .. "\n本次任务全部完成啦！",
+            text = "今天这个板块的记忆曲线任务都完成啦！\n可以去主题分类里自由翻看或挑题玩。",
             timeout = 2.5,
         })
-        return
+        return true
     end
-    if self.phase == "learn" and (not card.learn_img or card.learn_img == "") then
-        self.phase = "quiz"
+    if not self.plugin.session_start then
+        self.plugin.session_start = os.time()
     end
-    local img_name = (self.phase == "learn") and card.learn_img or card.quiz_img
-    local img_path = self.plugin.path .. "/art/" .. img_name .. ".png"
-    self.img = ImageWidget:new{
-        file = img_path,
-        width = self.w,
-        height = self.h,
-    }
-    UIManager:setDirty(self, "ui", self.dimen)
-end
-
-function CardBoard:advanceCard()
-    self.idx = self.idx + 1
-    local nxt = self.queue[self.idx]
-    if nxt and nxt.learn_img and nxt.learn_img ~= "" and not self.plugin:isLearned(nxt.id) then
+    self.queue = q
+    self.idx = 1
+    self.direct_quiz = direct_quiz and true or false
+    self.back_screen = back_screen or "home"
+    local first = q[1]
+    if not self.direct_quiz and first.learn_img and first.learn_img ~= "" and not self.plugin:isLearned(first.id) then
         self.phase = "learn"
     else
         self.phase = "quiz"
     end
-    self:loadCurrent()
+    return self:go("session")
 end
 
-function CardBoard:onSproutTap(_, ev)
-    if self.plugin:checkEyeCareLimit() then
+function SproutBoard:advanceSession()
+    self.idx = self.idx + 1
+    local nxt = self.queue[self.idx]
+    if not nxt then
+        return self:go("end", true)
+    end
+    if not self.direct_quiz and nxt.learn_img and nxt.learn_img ~= "" and not self.plugin:isLearned(nxt.id) then
+        self.phase = "learn"
+    else
+        self.phase = "quiz"
+    end
+    return self:go("session")
+end
+
+function SproutBoard:handleMenuAction(action, arg)
+    if action == "exit" then
         UIManager:close(self)
         return true
+    elseif action == "go_home" then
+        return self:go("home", true)
+    elseif action == "toggle_companion" then
+        local list = self.plugin.cfg.companions or {}
+        if #list > 0 then
+            self.plugin.companion_idx = (self.plugin.companion_idx % #list) + 1
+        end
+        self:render()
+        UIManager:setDirty(self, "ui", self.dimen)
+        return true
+    elseif action == "show_stats" then
+        self.plugin:showOfflineDashboard()
+        return true
+    elseif action == "start_daily" then
+        return self:startSessionQueue(self.plugin:buildQueue("daily"), "home", false)
+    elseif action == "menu_cn" or action == "menu_en" or action == "menu_math" then
+        return self:go(action)
+    elseif action == "srs_cn" then
+        return self:startSessionQueue(self.plugin:buildQueue("cn"), "menu_cn", false)
+    elseif action == "srs_en" then
+        return self:startSessionQueue(self.plugin:buildQueue("en"), "menu_en", false)
+    elseif action == "srs_math" then
+        return self:startSessionQueue(self.plugin:buildQueue("math"), "menu_math", true)
+    elseif action == "pick_theme_cn" then
+        self.selected_theme = arg or "__ALL__"
+        return self:go("mode_cn")
+    elseif action == "pick_theme_en" then
+        self.selected_theme = arg or "__ALL__"
+        return self:go("mode_en")
+    elseif action == "start_browse_cn" then
+        return self:startBrowse("cn", self.selected_theme, "mode_cn")
+    elseif action == "start_browse_en" then
+        return self:startBrowse("en", self.selected_theme, "mode_en")
+    elseif action == "start_quiz_cn" then
+        local q = shuffleCopy(self.plugin:cardsBySubjectTheme("cn", self.selected_theme))
+        return self:startSessionQueue(q, "mode_cn", true)
+    elseif action == "start_quiz_en" then
+        local q = shuffleCopy(self.plugin:cardsBySubjectTheme("en", self.selected_theme))
+        return self:startSessionQueue(q, "mode_en", true)
+    elseif action == "play_math_theme" then
+        local q = shuffleCopy(self.plugin:cardsBySubjectTheme("math", arg or "__ALL__"))
+        return self:startSessionQueue(q, "menu_math", true)
+    elseif action == "start_safety" then
+        return self:startSessionQueue(self.plugin:buildQueue("safety"), "home", true)
+    elseif action == "start_science" then
+        return self:startSessionQueue(self.plugin:buildQueue("science"), "home", false)
     end
+    return true
+end
 
+function SproutBoard:onSproutTap(_, ev)
     local x = ev.pos.x * 600 / self.w
     local y = ev.pos.y * 800 / self.h
+    local s = self.screen
 
-    -- Top-left back button
-    if hit(x, y, 0, 0, 180, 90) then
-        UIManager:close(self)
-        return true
-    end
-
-    local card = self.queue[self.idx]
-    if not card then
-        UIManager:close(self)
-        return true
-    end
-
-    if self.phase == "learn" then
-        -- Bottom action button: "我记住啦 · 去挑战"
-        if y >= 620 then
-            self.phase = "quiz"
-            self:loadCurrent()
+    -- End / Rest screens
+    if s == "end" or s == "rest" then
+        if y >= 580 or hit(x, y, 0, 0, 150, 90) then
+            return self:go("home", true)
         end
         return true
     end
 
-    -- Quiz phase: 3 option buttons at x = 18 + 190*(j-1), y = 580, w = 178, h = 150
+    -- Menu screens driven by hotspots from deck_data.lua
+    if s == "home" or s == "menu_cn" or s == "menu_en" or s == "menu_math" or s == "mode_cn" or s == "mode_en" then
+        local spots = (self.plugin.menus and self.plugin.menus[s]) or {}
+        for _, sp in ipairs(spots) do
+            if hit(x, y, sp[1], sp[2], sp[3], sp[4]) then
+                return self:handleMenuAction(sp[5], sp[6])
+            end
+        end
+        return true
+    end
+
+    -- Eye-care check during active learning/browsing
+    if self.plugin:checkEyeCareLimit() then
+        return self:go("rest", true)
+    end
+
+    -- Top navigation for browse & session
+    if hit(x, y, 0, 0, 145, 90) then
+        return self:go(self.back_screen)
+    end
+    if hit(x, y, 455, 0, 145, 90) then
+        return self:go("home", true)
+    end
+
+    local card = self.queue[self.idx]
+    if not card then
+        return self:go("home", true)
+    end
+
+    -- Free Browse Mode
+    if s == "browse" then
+        if y >= 660 then
+            if x < 300 then
+                self.idx = (self.idx > 1) and (self.idx - 1) or #self.queue
+            else
+                self.idx = (self.idx < #self.queue) and (self.idx + 1) or 1
+            end
+            return self:go("browse")
+        end
+        return true
+    end
+
+    -- Session Mode (SRS / Theme Quiz)
+    if self.phase == "learn" then
+        if y >= 660 then
+            if x < 300 then
+                if self.idx > 1 then
+                    self.idx = self.idx - 1
+                    return self:go("session")
+                else
+                    return self:go(self.back_screen)
+                end
+            else
+                self.phase = "quiz"
+                return self:go("session")
+            end
+        end
+        return true
+    end
+
+    -- Quiz Phase: ignore taps while celebrating a correct answer
+    if self.banner == "win" then
+        return true
+    end
+
     for j = 1, 3 do
-        if hit(x, y, 18 + 190 * (j - 1), 580, 178, 150) then
+        if hit(x, y, 18 + 190 * (j - 1), 588, 184, 166) then
             if j == card.answer then
                 self.plugin:recordAttempt(card, true)
-                UIManager:show(InfoMessage:new{
-                    text = self.plugin:msg("win"),
-                    timeout = 1.0,
-                })
-                UIManager:scheduleIn(1.05, function()
-                    if self.img then
-                        self:advanceCard()
-                    end
-                end)
+                return self:showBanner("win")
             else
                 self.plugin:recordAttempt(card, false)
-                UIManager:show(InfoMessage:new{
-                    text = self.plugin:msg("retry"),
-                    timeout = 1.2,
-                })
+                return self:showBanner("retry")
             end
-            return true
         end
     end
     return true
 end
 
--- Plugin lifecycle & data management
+-- ===========================================================================
+-- Plugin Lifecycle, SRS Engine & Offline Stats
+-- ===========================================================================
 function Plugin:init()
+    math.randomseed(os.time())
     self.json = dofile(self.path .. "/json.lua")
     self.sync_dir = self.path .. "/sync"
     ensureDir(self.sync_dir)
@@ -208,12 +433,20 @@ function Plugin:init()
     self.state_file = self.sync_dir .. "/srs_state.json"
     self.clock_file = self.sync_dir .. "/clock.json"
 
-    self.deck = self:safeDofile(self.path .. "/deck_data.lua") or {}
+    local raw_deck = self:safeDofile(self.path .. "/deck_data.lua") or {}
+    if type(raw_deck.cards) == "table" then
+        self.deck = raw_deck.cards
+        self.menus = raw_deck.menus or {}
+    else
+        self.deck = raw_deck
+        self.menus = {}
+    end
+
     self.cfg = self:safeDofile(self.path .. "/family_config.lua") or {
         app_title = "InkSprout 墨芽启蒙",
         child = { name = "小芽", role = "小小工程师" },
         session_limit_minutes = 15,
-        daily_new_limit = { cn = 3, en = 3, math = 4 },
+        daily_new_limit = { cn = 3, en = 3, math = 4, safety = 1, science = 1 },
         companions = { { id = "dad", label = "爸爸", role = "队长" } },
         messages = {
             welcome = "收到总部呼叫！今天的新任务送达啦",
@@ -224,6 +457,8 @@ function Plugin:init()
     }
 
     self.srs = self:loadSRS()
+    self.loaded_packs = {}
+    self:loadExternalPacks()
     self.companion_idx = 1
     self:applyTodayCompanion()
     self.session_start = nil
@@ -263,8 +498,40 @@ function Plugin:safeDofile(p)
     return nil
 end
 
-function Plugin:msg(key)
-    return (self.cfg.messages and self.cfg.messages[key]) or ""
+function Plugin:loadExternalPacks()
+    local packs_root = self.path .. "/packs"
+    if lfs.attributes(packs_root, "mode") ~= "directory" then return end
+    local names = {}
+    for entry in lfs.dir(packs_root) do
+        if entry ~= "." and entry ~= ".." and entry:sub(1, 1) ~= "." then
+            table.insert(names, entry)
+        end
+    end
+    table.sort(names)
+    for _, entry in ipairs(names) do
+        local pack_dir = packs_root .. "/" .. entry
+        if lfs.attributes(pack_dir, "mode") == "directory" then
+            local manifest = self:safeDofile(pack_dir .. "/pack.lua")
+            if type(manifest) == "table" then
+                local cards = (type(manifest.cards) == "table") and manifest.cards or manifest
+                local added = 0
+                for _, c in ipairs(cards) do
+                    if type(c) == "table" and c.id and c.subject then
+                        c._art_dir = pack_dir .. "/art"
+                        table.insert(self.deck, c)
+                        added = added + 1
+                    end
+                end
+                if added > 0 then
+                    table.insert(self.loaded_packs, {
+                        id = manifest.id or entry,
+                        title = manifest.title or entry,
+                        count = added,
+                    })
+                end
+            end
+        end
+    end
 end
 
 function Plugin:todayStr()
@@ -302,6 +569,16 @@ function Plugin:currentCompanion()
     return list[self.companion_idx] or { id = "dad", label = "爸爸" }
 end
 
+function Plugin:cardsBySubjectTheme(subject, theme)
+    local res = {}
+    for _, c in ipairs(self.deck) do
+        if c.subject == subject and (not theme or theme == "__ALL__" or c.theme == theme) then
+            table.insert(res, c)
+        end
+    end
+    return res
+end
+
 function Plugin:recordAttempt(card, is_correct)
     local today = self:todayStr()
     local comp = self:currentCompanion()
@@ -336,10 +613,6 @@ function Plugin:checkEyeCareLimit()
     if not self.session_start then return false end
     local limit_sec = (self.cfg.session_limit_minutes or 15) * 60
     if os.time() - self.session_start >= limit_sec then
-        UIManager:show(InfoMessage:new{
-            text = self:msg("rest") .. "\n（已连续学习满 " .. tostring(self.cfg.session_limit_minutes or 15) .. " 分钟）",
-            timeout = 4,
-        })
         self.session_start = nil
         return true
     end
@@ -404,148 +677,42 @@ function Plugin:buildQueue(mode)
     return q
 end
 
-function Plugin:startSession(mode)
-    if #self.deck == 0 then
-        UIManager:show(InfoMessage:new{ text = "尚未找到卡片数据，请在 Mac 上运行 ./scripts/sync_kindle.sh 生成并同步。", timeout = 3 })
-        return
-    end
-    local q = self:buildQueue(mode)
-    if #q == 0 then
-        UIManager:show(InfoMessage:new{ text = "今天这个板块的卡片都完成啦！可以去玩其他板块或连 Mac 更新新内容。", timeout = 2.5 })
-        return
-    end
-    if not self.session_start then
-        self.session_start = os.time()
-    end
-    local first = q[1]
-    local start_phase = (first.learn_img and first.learn_img ~= "" and not self:isLearned(first.id)) and "learn" or "quiz"
-    local board = CardBoard:new{
-        plugin = self,
-        queue = q,
-        phase = start_phase,
-        on_done = function()
-            self:showHome()
-        end,
-    }
-    UIManager:show(board)
-end
-
 function Plugin:showOfflineDashboard()
     local st = self:computeOfflineStats()
     local child = self.cfg.child or { name = "小芽", role = "小小工程师" }
+    local plan = self:todayPlan()
     local text = table.concat({
         "【" .. child.name .. " · 离线成长轻看板】",
-        "日期：" .. self:todayStr() .. "（当前陪伴：" .. self:currentCompanion().label .. "）",
+        "日期：" .. self:todayStr() .. "（陪伴：" .. self:currentCompanion().label .. "）",
+        "课表：" .. (plan.label or "每日综合任务"),
         "--------------------------",
         "总卡片进度：" .. st.learned .. " / " .. st.total .. " 张已探索",
         "长期掌握徽章：" .. st.mastered .. " 枚（Box 4–5）",
         "今日到期复习：" .. st.due .. " 张",
         "本次会话完成：" .. self.today_done .. " 题",
         "--------------------------",
-        "语文识字：" .. st.subj.cn.l .. " / " .. st.subj.cn.t,
-        "英语包裹：" .. st.subj.en.l .. " / " .. st.subj.en.t,
-        "数学工程：" .. st.subj.math.l .. " / " .. st.subj.math.t,
+        "语文启蒙：" .. st.subj.cn.l .. " / " .. st.subj.cn.t,
+        "英语启蒙：" .. st.subj.en.l .. " / " .. st.subj.en.t,
+        "数学乐园：" .. st.subj.math.l .. " / " .. st.subj.math.t,
         "安全警长：" .. st.subj.safety.l .. " / " .. st.subj.safety.t,
         "趣味科普：" .. st.subj.science.l .. " / " .. st.subj.science.t,
+        "已加载扩展包：" .. tostring(#(self.loaded_packs or {})) .. " 个（packs/ 热插拔）",
         "--------------------------",
-        "提示：连接 Mac 运行 sync_kindle.sh 可生成完整记忆曲线与家庭陪伴看板。",
+        "提示：连接 Mac 运行 sync_kindle.sh 可生成完整成长看板。",
     }, "\n")
     UIManager:show(InfoMessage:new{ text = text })
 end
 
-function Plugin:showHome()
-    local st = self:computeOfflineStats()
-    local comp = self:currentCompanion()
-    local plan = self:todayPlan()
-    local title = (self.cfg.app_title or "InkSprout 墨芽启蒙")
-        .. "\n" .. (plan.label or "每日任务") .. " ｜ 推荐：" .. (plan.explore_hint or "自由探索")
-        .. "\n待复习 " .. st.due .. " 张 ｜ 徽章 " .. st.mastered .. " 枚 ｜ 陪伴：" .. comp.label
-
-    local dialog
-    local buttons = {
-        {
-            {
-                text = "★ 开始今日课表任务（记忆曲线）",
-                callback = function()
-                    UIManager:close(dialog)
-                    self:startSession("daily")
-                end,
-            },
-        },
-        {
-            {
-                text = "★ 语文识字",
-                callback = function()
-                    UIManager:close(dialog)
-                    self:startSession("cn")
-                end,
-            },
-            {
-                text = "★ 英语包裹",
-                callback = function()
-                    UIManager:close(dialog)
-                    self:startSession("en")
-                end,
-            },
-            {
-                text = "★ 数学工程",
-                callback = function()
-                    UIManager:close(dialog)
-                    self:startSession("math")
-                end,
-            },
-        },
-        {
-            {
-                text = "◆ 安全小课堂",
-                callback = function()
-                    UIManager:close(dialog)
-                    self:startSession("safety")
-                end,
-            },
-            {
-                text = "◆ 趣味科普卡",
-                callback = function()
-                    UIManager:close(dialog)
-                    self:startSession("science")
-                end,
-            },
-        },
-    }
-
-    table.insert(buttons, {
-        {
-            text = "● 切换陪伴角色（" .. comp.label .. "）",
-            callback = function()
-                local list = self.cfg.companions or {}
-                if #list > 0 then
-                    self.companion_idx = (self.companion_idx % #list) + 1
-                end
-                UIManager:close(dialog)
-                self:showHome()
-            end,
-        },
-    })
-    table.insert(buttons, {
-        {
-            text = "■ 离线成长轻看板",
-            callback = function()
-                self:showOfflineDashboard()
-            end,
-        },
-        {
-            text = "退出",
-            callback = function()
-                UIManager:close(dialog)
-            end,
-        },
-    })
-
-    dialog = ButtonDialog:new{
-        title = title,
-        buttons = buttons,
-    }
-    UIManager:show(dialog)
+function Plugin:openBoard()
+    if #self.deck == 0 then
+        UIManager:show(InfoMessage:new{
+            text = "尚未找到卡片数据，请在 Mac 上运行 ./scripts/sync_kindle.sh 生成并同步。",
+            timeout = 3,
+        })
+        return
+    end
+    local board = SproutBoard:new{ plugin = self }
+    UIManager:show(board)
 end
 
 function Plugin:addToMainMenu(items)
@@ -553,7 +720,7 @@ function Plugin:addToMainMenu(items)
         text = self.cfg.app_title or _("InkSprout 墨芽启蒙"),
         sorting_hint = "tools",
         callback = function()
-            self:showHome()
+            self:openBoard()
         end,
     }
 end

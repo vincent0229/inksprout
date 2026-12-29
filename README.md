@@ -41,9 +41,11 @@ flowchart LR
 
 ## 核心特性
 
-- **100% 离线运行**：所有卡片预先渲染为 `600×800` 高对比度灰度 PNG，不依赖 Kindle 中文字体，零乱码、低功耗。
+- **100% 离线全屏绘本体验**：所有首页、科目分类网格与卡片预先渲染为 `600×800` 高对比度灰度 PNG（内置原创 2× 超采样矢量简笔画引擎，支持放入 `assets/illustrations/<card_id>.png` 自动覆盖），无弹窗叠层反馈，不依赖 Kindle 中文字体，零乱码、低功耗。
 - **艾宾浩斯 / Leitner 5 盒记忆曲线**：自动按 `1 → 3 → 7 → 15 → 30 天` 间隔调度到期复习卡片，答对升级、答错回落 Box 1。
-- **家庭角色协同陪伴**：支持自定义家庭角色（爸爸 / 妈妈 / 奶奶 / 爷爷等，可自由套用孩子喜爱的故事角色），每次学习记录陪伴人，月末生成家庭陪伴榜。
+- **主题双模式学习**：语/英支持按主题「自由翻看（上一张/下一张）」与「看图闯关（计入记忆曲线）」双模式；数学支持点数认数、比大小、加减法、找规律图形化分类小站。
+- **热插拔扩展包底座（`packs/`）**：支持将独立分龄课程包或扩展模块直接拖入 `inksprout.koplugin/packs/<pack_id>/` 自动识别加载，升级核心引擎时不覆盖已装扩展包与 `sync/` 学习记录。
+- **家庭角色协同陪伴**：支持首页一键切换陪伴角色（爸爸 / 妈妈 / 奶奶 / 爷爷等），每次学习记录陪伴人，月末生成家庭陪伴榜。
 - **双端分层看板**：
   - **Kindle 离线轻看板**：随时查看已探索卡片、长期掌握徽章、今日待复习数，方便隔代带娃掌控进度。
   - **Mac 端最终可视化看板**：USB 同步后生成单文件离线 `dashboard/index.html`，呈现记忆曲线分布、14 天趋势、高频错题本及下阶段内容更新建议。
@@ -108,9 +110,19 @@ chmod +x scripts/sync_kindle.sh
 
 ---
 
+### 5. 生成免联网离线安装包（支持丢给 AI 智能体一键代装）
+为无法访问 GitHub 或不熟悉 Python 的家长提供纯净脱敏离线包（自动使用 `family.example.json`，内含 `AI_INSTALL_GUIDE.md` 与跨平台零依赖 `install_to_kindle.py`）：
+```bash
+./scripts/build_release.sh v1.1.0
+```
+生成的离线压缩包位于 `dist/InkSprout-墨芽亲子启蒙-v1.1.0-离线安装包.zip`。
+
+---
+
 ## 如何扩展自己的内容库？
 
-只需在 `curriculum/` 目录下按模板编辑或新增 `cn_*.csv`、`en_*.csv`、`math_*.csv`、`safety_*.csv`、`science_*.csv`，再次运行 `./scripts/sync_kindle.sh` 即可自动渲染新卡片并增量同步到 Kindle，已有的学习进度与记忆曲线状态完全保留。
+- **方式一（CSV 源码扩展）**：在 `curriculum/` 目录下按模板编辑或新增 `cn_*.csv`、`en_*.csv`、`math_*.csv`、`safety_*.csv`、`science_*.csv`，运行 `./scripts/sync_kindle.sh` 自动渲染并增量同步。
+- **方式二（`packs/` 热插拔扩展包）**：将独立的课程包目录（包含 `pack.lua` 与 `art/*.png`）直接放入 Kindle 的 `koreader/plugins/inksprout.koplugin/packs/<pack_id>/`，重启 KOReader 即可自动合并进记忆曲线与科目题库，核心升级时自动保留。
 
 ---
 
